@@ -38,7 +38,10 @@ function building(t) {
   return `<div class="bld c-${t.color}${t.q.length > 24 ? ' tall' : ''}">${full ? '<i class="flag"></i>' : ''}<div class="roof"></div><div class="body">${wins(t)}
     <a class="sign" href="#/t/${t.id}" aria-label="${t.name}, ${n} of ${t.q.length} lit">${t.sign}</a></div></div>`;
 }
-const LOCK = { id: 'stories', name: 'My stories', sign: 'LOCKED', color: 'ink', q: [] };
+/* change topic from any topic or question page */
+const switcher = id => `<label class="swap"><span>Topic</span><select id="swap">${topics().map(t => `<option value="${t.id}" ${t.id === id ? 'selected' : ''}>${t.name}</option>`).join('')}</select></label>`;
+const onSwap = go => { const s = $('#swap'); if (s) s.onchange = () => { location.hash = go(topic(s.value)); }; };
+const nextUp = t => (t.q.find(q => !S.r[q.id]) || t.q.find(q => S.r[q.id] !== 'g') || t.q[0]);
 
 function home() {
   const all = T.flatMap(t => t.q), n = all.filter(q => S.r[q.id] === 'g').length;
@@ -48,9 +51,10 @@ function home() {
     : `${n} of ${all.length} windows lit. Keep climbing.`;
   main.innerHTML = `<div class="sky"><div class="wrap">
     <div class="hero"><div><h1 tabindex="-1">Start in the lobby. Finish on the top floor.</h1><p>${line}</p>
-      <div class="row">${last ? `<a class="btn main" href="#/q/${last.t.id}/${last.q.id}">Carry on with ${last.t.name}</a>` : `<a class="btn main" href="#/t/sql">Start with SQL</a>`}
-      <a class="btn dark" href="#/cheat">My interview is today</a></div></div>
+</div>
       <button class="sun"></button></div>
+    <nav class="pick" aria-labelledby="pk"><h2 id="pk">Pick a topic</h2><div class="jump">${topics().map(t => `<a class="c-${t.color}" href="#/t/${t.id}">${t.name}</a>`).join('')}${S.mine ? '' : '<a class="c-ink" href="#/t/stories">My stories, locked</a>'}</div>
+      <div class="row">${last ? `<a class="btn main" href="#/q/${last.t.id}/${last.q.id}">Carry on with ${last.t.name}</a>` : '<a class="btn main" href="#/mix">Mix several topics</a>'}<a class="btn dark" href="#/cheat">My interview is today</a></div></nav>
     <div class="city">${T.map(building).join('')}${S.mine ? building(S.mine) : `<div class="bld c-ink"><div class="roof"></div><div class="body"><span class="wins">${'<i class="win"></i>'.repeat(9)}</span><a class="sign" href="#/t/stories" aria-label="My stories, locked">LOCKED</a></div></div>`}</div>
   </div><div class="street"></div></div>
   <div class="keybar"><div class="wrap key"><span><i class="win g"></i>Got it</span><span><i class="win n"></i>Nearly</span><span><i class="win m"></i>Missed</span><span><i class="win"></i>Not tried</span></div></div>
@@ -75,8 +79,8 @@ const qrow = (t, q, tag) => `<li><a href="#/q/${t.id}/${q.id}"><i class="win ${S
 function topicPage(id) {
   if (id === 'stories' && !S.mine) return lockPage();
   const t = topic(id); if (!t) return home();
-  const next = t.q.find(q => S.r[q.id] !== 'g') || t.q[0];
-  main.innerHTML = `<div class="head c-${t.color}"><div class="wrap"><div><h1 tabindex="-1">${t.name}</h1><p>${t.blurb}</p></div><a class="btn" href="#/q/${t.id}/${next.id}">${lit(t) ? 'Continue questions' : 'Go to questions'}</a></div></div>
+  const next = nextUp(t);
+  main.innerHTML = `<div class="head c-${t.color}"><div class="wrap"><div><h1 tabindex="-1">${t.name}</h1><p>${t.blurb}</p></div><div class="row">${switcher(t.id)}<a class="btn" href="#/q/${t.id}/${next.id}">${lit(t) ? 'Continue questions' : 'Go to questions'}</a></div></div></div>
   <div class="wrap cols" style="padding-top:36px"><div>
     <article class="prose"><h2>The short lesson</h2>${t.lesson}</article>
     ${['b', 'i', 'h'].map(l => { const qs = t.q.filter(q => q.l === l); return qs.length ? `<div class="floor"><h3>${LV[l][0]}</h3><p class="sub">${qs.length} ${LV[l][1]} questions</p><ul class="qlist">${qs.map(q => qrow(t, q)).join('')}</ul></div>` : ''; }).join('')}
@@ -84,6 +88,7 @@ function topicPage(id) {
   </div><aside class="aside c-${t.color}"><h2>${lit(t)} of ${t.q.length} windows lit</h2><div class="body">${wins(t)}</div>
     ${t.links.length ? `<div class="links"><b>Go deeper</b>${t.links.map(l => `<a href="${l[1]}" target="_blank" rel="noopener">${l[0]}</a>`).join('')}</div>` : ''}
     ${id === 'stories' ? '<p style="margin-top:18px"><button class="btn small" id="relock">Lock this again</button></p>' : ''}</aside></div>`;
+  onSwap(x => '#/t/' + x.id);
   const rl = $('#relock'); if (rl) rl.onclick = () => { delete S.mine; save(); location.hash = '#/'; };
 }
 
@@ -98,7 +103,7 @@ function questionPage(t, q, ctx) {
   /* a mock interview keeps its own answers and marks, so your windows are never lost */
   const A = ctx ? S.mix.a : S.a, R = ctx ? S.mix.r : S.r;
   const code = q.t, val = A[q.id] ?? (q.t === 'py' ? q.start : '');
-  main.innerHTML = `<div class="qbar c-${t.color}"><div class="wrap"><a class="t" href="${ctx ? '#/mix' : '#/t/' + t.id}">${ctx ? 'Mock interview, ' + t.name : t.name}</a>
+  main.innerHTML = `<div class="qbar c-${t.color}"><div class="wrap">${ctx ? `<a class="t" href="#/mix">Mock interview, ${t.name}</a>` : `${switcher(t.id)}<a class="t" href="#/t/${t.id}">Lesson</a>`}
     <div class="lift"><a href="${dn || '#'}" aria-disabled="${!dn}" aria-label="Previous question">${arrow('down')}</a><output aria-label="Question ${i + 1} of ${list.length}">${i + 1} of ${list.length}</output><a href="${up || '#'}" aria-disabled="${!up}" aria-label="Next question">${arrow('up')}</a></div></div></div>
   <div class="wrap qa c-${t.color}"><div>
     <p class="lvl">${LV[q.l][0]}, ${LV[q.l][1]}</p><h1 tabindex="-1">${q.q}</h1>${q.n ? `<p class="note">${q.n}</p>` : ''}
@@ -112,6 +117,7 @@ function questionPage(t, q, ctx) {
     <div class="in" inert><div id="kw"></div><h2>Model answer</h2><div class="prose">${q.a}</div>
       <div class="rate"><p>How did you do?</p><div class="row"><button class="btn b-g" data-r="g">Got it</button><button class="btn b-n" data-r="n">Nearly</button><button class="btn b-m" data-r="m">Missed it</button></div>
       <div class="row" style="margin-top:14px" id="nx"></div></div></div></div></div></div>`;
+  onSwap(x => `#/q/${x.id}/${nextUp(x).id}`);
   const ta = $('#ta'), out = $('#out'), ans = $('#ans');
   let h = 0;
   $('#hint').onclick = e => {
@@ -171,7 +177,7 @@ function showSql(out, r) {
   out.innerHTML = r.error ? `<p class="msg no">${esc(r.error)}</p>` : `<p class="msg ${r.pass ? 'ok' : 'no'}">${esc(r.msg)}</p>${grid(r.res)}`;
 }
 function showPy(out, r) {
-  out.innerHTML = r.error ? `<p class="msg no">Your code stopped with an error.</p><pre><code>${esc(r.error)}</code></pre>`
+  out.innerHTML = r.error ? `<p class="msg no">${/^(Python could|Stopped,)/.test(r.error) ? esc(r.error) + '</p>' : `Your code stopped with an error.</p><pre><code>${esc(r.error)}</code></pre>`}`
     : `<p class="msg ${r.pass ? 'ok' : 'no'}">${r.pass ? 'All checks pass. Window lit.' : `${r.tests.filter(x => x.ok).length} of ${r.tests.length} checks pass.`}</p><ul class="tests">${r.tests.map(x => `<li class="${x.ok ? 'pass' : 'fail'}"><b>${x.ok ? 'Pass' : 'Fail'}</b><span><code>${esc(x.t)}</code>${x.ok ? '' : `<br>Got <code>${esc(x.got)}</code>`}</span></li>`).join('')}</ul>${r.out ? `<p style="margin-top:12px"><b>Printed</b></p><pre><code>${esc(r.out)}</code></pre>` : ''}`;
 }
 /* code runs in a worker, so an endless loop can be stopped */
